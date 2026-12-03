@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="Watch a Q-learning traffic signal controller manage a simulated intersection."
+    >
+    <title>Traffic Signal Simulation</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #0b1220;
+        color: #e5e7eb;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(ellipse at top, rgb(30 64 100 / 35%), transparent 55%),
+          #0b1220;
+      }
+
+      main {
+        width: min(100% - 32px, 1040px);
+        margin: 0 auto;
+        padding: 48px 0;
+      }
+
+      .eyebrow {
+        color: #60a5fa;
+        font-size: 0.75rem;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 10px 0;
+        font-size: clamp(2rem, 5vw, 3.25rem);
+        letter-spacing: -0.045em;
+      }
+
+      .intro {
+        max-width: 650px;
+        margin: 0;
+        color: #9ca3af;
+        line-height: 1.65;
+      }
+
+      .dashboard {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin: 28px 0 16px;
+      }
+
+      .metric,
+      .panel {
+        border: 1px solid #263244;
+        border-radius: 16px;
+        background: rgb(17 27 43 / 92%);
+      }
+
+      .metric {
+        min-height: 94px;
+        padding: 16px 18px;
+      }
+
+      .metric-label {
+        color: #9ca3af;
+        font-size: 0.78rem;
+      }
+
+      .metric-value {
+        display: block;
+        margin-top: 8px;
+        font-size: 1.45rem;
+        font-weight: 750;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .unit {
+        color: #9ca3af;
+        font-size: 0.8rem;
+        font-weight: 500;
+      }
+
+      .panel {
+        padding: 18px;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+
+      .toolbar h2 {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .controls {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      button,
+      select {
+        min-height: 40px;
+        border: 1px solid #37465b;
+        border-radius: 9px;
+        padding: 0 13px;
+        background: #172338;
+        color: #f3f4f6;
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+        font-weight: 650;
+      }
+
+      button:hover,
+      select:hover {
+        border-color: #60a5fa;
+      }
+
+      button:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #60a5fa;
+        outline-offset: 2px;
+      }
+
+      #play {
+        border-color: #2563eb;
+        background: #1d4ed8;
+      }
+
+      .speed-control {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #9ca3af;
+        font-size: 0.8rem;
+      }
+
+      .intersection {
+        position: relative;
+        min-height: 440px;
+        overflow: hidden;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        background-color: #5b8c5a;
+        background-image: radial-gradient(#ffffff12 1px, transparent 1px);
+        background-size: 18px 18px;
+      }
+
+      .road-ns,
+      .road-ew {
+        position: absolute;
+        z-index: 1;
+        background: #374151;
+      }
+
+      .road-ns {
+        top: 0;
+        bottom: 0;
+        left: 35%;
+        width: 30%;
+        border-right: 2px solid #d1d5db;
+        border-left: 2px solid #d1d5db;
+      }
+
+      .road-ew {
+        top: 35%;
+        right: 0;
+        left: 0;
+        height: 30%;
+        border-top: 2px solid #d1d5db;
+        border-bottom: 2px solid #d1d5db;
+      }
+
+      .center-ns,
+      .center-ew {
+        position: absolute;
+        z-index: 2;
+        opacity: 0.75;
+      }
+
+      .center-ns {
+        top: 0;
+        bottom: 0;
+        left: calc(50% - 1px);
+        border-left: 2px dashed #f9fafb;
+      }
+
+      .center-ew {
+        top: calc(50% - 1px);
+        right: 0;
+        left: 0;
+        border-top: 2px dashed #f9fafb;
+      }
+
+      .intersection-center {
+        position: absolute;
+        z-index: 2;
+        top: 35%;
+        left: 35%;
+        width: 30%;
+        height: 30%;
+        background: #374151;
+      }
+
+      .signal {
+        position: absolute;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border: 1px solid #ffffff25;
+        border-radius: 10px;
+        padding: 9px 12px;
+        background: #111827e8;
+        font-size: 0.75rem;
+        font-weight: 750;
+      }
+
+      .signal-ns {
+        right: 14px;
+        bottom: 14px;
+      }
+
+      .signal-ew {
+        top: 14px;
+        left: 14px;
+      }
+
+      .light {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #ef4444;
+        box-shadow: 0 0 12px currentcolor;
+      }
+
+      .light.green {
+        background: #22c55e;
+      }
+
+      .cars {
+        position: absolute;
+        z-index: 5;
+        display: flex;
+        gap: 5px;
+      }
+
+      .cars-ns {
+        bottom: 8%;
+        left: calc(50% + 13px);
+        flex-direction: column-reverse;
+      }
+
+      .cars-ew {
+        top: calc(50% + 13px);
+        left: 8%;
+        flex-direction: row-reverse;
+      }
+
+      .car {
+        position: relative;
+        width: 19px;
+        height: 29px;
+        flex: 0 0 auto;
+        border: 2px solid #ffffffd9;
+        border-radius: 6px;
+        box-shadow: 0 2px 5px #0006;
+        transition: transform 180ms ease;
+      }
+
+      .car::after {
+        position: absolute;
+        top: 5px;
+        right: 3px;
+        left: 3px;
+        height: 8px;
+        border-radius: 3px;
+        background: #ffffff9c;
+        content: "";
+      }
+
+      .car-ns {
+        background: #0ea5e9;
+      }
+
+      .car-ew {
+        width: 29px;
+        height: 19px;
+        background: #f59e0b;
+      }
+
+      .car-ew::after {
+        top: 3px;
+        right: 5px;
+        bottom: 3px;
+        left: auto;
+        width: 8px;
+        height: auto;
+      }
+
+      .passing-car {
+        position: absolute;
+        z-index: 6;
+        border: 2px solid #ffffffd9;
+        border-radius: 6px;
+        box-shadow: 0 2px 5px #0008;
+        pointer-events: none;
+      }
+
+      .passing-car-ns {
+        bottom: 0;
+        left: calc(50% - 9px);
+        width: 18px;
+        height: 28px;
+        background: #0ea5e9;
+        animation: pass-ns 700ms linear forwards;
+      }
+
+      .passing-car-ew {
+        top: calc(50% - 9px);
+        left: 0;
+        width: 28px;
+        height: 18px;
+        background: #f59e0b;
+        animation: pass-ew 700ms linear forwards;
+      }
+
+      @keyframes pass-ns {
+        to {
+          bottom: 100%;
+        }
+      }
+
+      @keyframes pass-ew {
+        to {
+          left: 100%;
+        }
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        margin: 14px 2px 0;
+        color: #9ca3af;
+        font-size: 0.78rem;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .legend-swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+      }
+
+      .note {
+        margin: 18px 2px 0;
+        color: #9ca3af;
+        font-size: 0.82rem;
+        line-height: 1.6;
+      }
+
+      @media (max-width: 680px) {
+        main {
+          padding: 32px 0;
+        }
+
+        .dashboard {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .toolbar {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .intersection {
+          min-height: 360px;
+        }
+
+        .cars-ns {
+          left: calc(50% + 7px);
+        }
+
+        .cars-ew {
+          top: calc(50% + 7px);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="eyebrow">Traffic simulation · Q-learning</div>
+        <h1>Smarter signals, smoother traffic.</h1>
+        <p class="intro">
+          Watch an adaptive signal controller manage a busy intersection. It
+          learns when to switch directions while arrivals, queues, and waiting
+          time update live.
+        </p>
+      </header>
+
+      <section class="dashboard" aria-label="Live simulation statistics">
+        <article class="metric">
+          <span class="metric-label">Simulated time</span>
+          <strong class="metric-value" id="clock">00:00</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">North-South queue</span>
+          <strong class="metric-value"><span id="ns-count">0</span> <span class="unit">cars</span></strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">East-West queue</span>
+          <strong class="metric-value"><span id="ew-count">0</span> <span class="unit">cars</span></strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Cumulative delay</span>
+          <strong class="metric-value"><span id="delay">0</span> <span class="unit">car-sec</span></strong>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="visual-title">
+        <div class="toolbar">
+          <h2 id="visual-title">Live intersection</h2>
+          <div class="controls">
+            <button id="play" type="button">Pause</button>
+            <button id="reset" type="button">Restart</button>
+            <label class="speed-control" for="speed">
+              Speed
+              <select id="speed">
+                <option value="1">1x</option>
+                <option value="2">2x</option>
+                <option value="4">4x</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div
+          class="intersection"
+          role="img"
+          aria-label="Animated intersection with north-south and east-west traffic queues and signal lights"
+        >
+          <div class="road-ns"></div>
+          <div class="road-ew"></div>
+          <div class="intersection-center"></div>
+          <div class="center-ns"></div>
+          <div class="center-ew"></div>
+          <div class="signal signal-ns">
+            <span class="light" id="ns-light"></span>
+            <span>North-South</span>
+            <strong id="ns-signal">GREEN</strong>
+          </div>
+          <div class="signal signal-ew">
+            <span class="light" id="ew-light"></span>
+            <span>East-West</span>
+            <strong id="ew-signal">RED</strong>
+          </div>
+          <div class="cars cars-ns" id="ns-cars" aria-hidden="true"></div>
+          <div class="cars cars-ew" id="ew-cars" aria-hidden="true"></div>
+        </div>
+
+        <div class="legend" aria-label="Vehicle legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#0ea5e9"></span>North-South vehicles</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#f59e0b"></span>East-West vehicles</span>
+          <span class="legend-item">One frame = 5 simulated seconds</span>
+        </div>
+        <p class="note">
+          The controller is trained in your browser when the page loads. The
+          visual shows up to 10 cars in each queue; the live queue counters show
+          the exact totals.
+        </p>
+      </section>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>
